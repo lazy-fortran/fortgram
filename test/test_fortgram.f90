@@ -1,6 +1,6 @@
 !> The operations on a small language, whose results can be read off the rules.
 program test_fortgram
-    use fortgram, only: grammar, new_grammar, edition, dialect, check, changes, &
+    use fortgram, only: grammar, new_grammar, edition, dialect, check, changes, used, without_missing, &
         operator(+), operator(-), operator(.only.)
     implicit none
     character(len=1), parameter :: NL = new_line('a')
@@ -62,6 +62,10 @@ program test_fortgram
         '+ loop-control = variable-name = expr , expr'//NL)
     call expect('a rule that nothing needs', check(g + [character(len=20) :: 'index = name', 'other = name'], 'letter'), &
         'not needed: other'//NL)
+
+    call expect('used rules only', changes(g, used(g + ['other = name'])), '')
+    call expect('changes for an edition', changes(g, g + without_missing([character(len=12) :: 'expr = LARGE', 'other = SMALL'], g)), &
+        '+ expr = LARGE'//NL)
 
     call expect('a way that exists', check(g + ['expr = name [ + name ] ...'], 'letter'), &
         'twice: expr = name [ + name ] ...'//NL)

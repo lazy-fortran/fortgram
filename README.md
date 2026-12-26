@@ -17,6 +17,8 @@ core = fortran(2023) - COARRAYS - POINTERS &
 | `g - 'where-stmt forall-stmt'` | without these rules, without everything that needs them, and without what nothing needs any more |
 | `g - ['attr-spec = POINTER']` | without these ways to read a rule |
 | `g .only. rules` | the rules named there are read in these ways only |
+| `used(g)` | without all rules that nothing needs |
+| `without_missing(rules, g)` | only the rules that exist in `g`, for changes written once for several editions |
 | `check(g)` | rules that are missing, unreachable or doubled |
 | `changes(a, b)` | what an edition or dialect adds and takes away |
 

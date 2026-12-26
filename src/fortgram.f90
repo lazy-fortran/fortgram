@@ -8,7 +8,7 @@
 module fortgram
     implicit none
     private
-    public :: grammar, way, new_grammar, edition, dialect, check, changes, base_rule, next_part
+    public :: grammar, way, new_grammar, edition, dialect, check, changes, used, without_missing, base_rule, next_part
     public :: operator(+), operator(-), operator(.only.)
 
     !> One way to read a rule.
@@ -198,6 +198,26 @@ contains
             deallocate (kept)
         end do
     end function without_users
+
+    !> Without all rules that nothing needs.
+    function used(g) result(r)
+        type(grammar), intent(in) :: g
+        type(grammar) :: r
+        character(len=:), allocatable :: needed
+        integer :: i
+        r = g
+        needed = needed_rules(g)
+        call keep(r, [(contains_rule(needed, r%ways(i)%rule), i=1, r%count)])
+    end function used
+
+    !> The lines whose rules exist in `g`: changes that are written once for several editions.
+    function without_missing(lines, g) result(there)
+        character(len=*), intent(in) :: lines(:)
+        type(grammar), intent(in) :: g
+        character(len=len(lines)), allocatable :: there(:)
+        integer :: i
+        there = pack(lines, [(g%has_rule(lines(i)(:index(lines(i), ' = ') - 1)), i=1, size(lines))])
+    end function without_missing
 
     !> Rules that something in `before` needs and nothing in `g`.
     subroutine remove_unused(g, before)
