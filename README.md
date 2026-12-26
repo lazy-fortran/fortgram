@@ -29,3 +29,11 @@ A grammar is written as tables for a parser, such as the one of [FortFront](http
 `rules_from_text` finds the rules in the text of a standard. For Fortran it reads all editions from 90 to the draft of 2028. Its rules of Fortran 2023 are
 the same as the list that FortFront was tested with. The drafts are downloaded by
 [a script](https://github.com/lazy-fortran/standard/blob/main/drafts/download.sh) and are not part of any repository.
+
+## Next
+
+1. C as a second language, with rules that depend on names declared as types.
+2. Random sentences of a grammar for [fortfuzz](https://github.com/lazy-fortran/fortfuzz).
+3. Code for each rule as a second output beside the tables, if a trial in FortFront shows a clear gain.
+
+The [design of the toolchain](https://github.com/lazy-fortran/.github/blob/main/TOOLCHAIN.md) shows where fortgram stands.
