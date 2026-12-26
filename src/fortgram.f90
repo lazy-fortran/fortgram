@@ -25,7 +25,7 @@ module fortgram
         integer :: count = 0
     contains
         procedure :: add
-        procedure :: has_rule
+        procedure :: has_rule, has
     end type grammar
 
     interface operator(+)
@@ -106,17 +106,18 @@ contains
         has_rule = .false.
     end function has_rule
 
-    !> Whether a word, a sign or a name occurs in a rule.
-    pure logical function has_part(g, part)
-        type(grammar), intent(in) :: g
+    !> Whether there is such a rule, or a rule that contains this word, sign or name.
+    pure logical function has(self, part)
+        class(grammar), intent(in) :: self
         character(len=*), intent(in) :: part
         integer :: i
-        has_part = .true.
-        do i = 1, g%count
-            if (index(' '//g%ways(i)%text//' ', ' '//part//' ') > 0) return
+        has = .true.
+        if (self%has_rule(part)) return
+        do i = 1, self%count
+            if (index(' '//self%ways(i)%text//' ', ' '//part//' ') > 0) return
         end do
-        has_part = .false.
-    end function has_part
+        has = .false.
+    end function has
 
     ! ------ Languages as expressions
 
@@ -187,8 +188,7 @@ contains
         gone = ' '
         at = 1
         do while (next_part(names, at, name))
-            if (.not. (g%has_rule(name) .or. has_part(g, name))) &
-                error stop 'fortgram: "-" with a part that does not exist: '//name
+            if (.not. g%has(name)) error stop 'fortgram: "-" with a part that does not exist: '//name
             gone = gone//name//' '
         end do
         do
