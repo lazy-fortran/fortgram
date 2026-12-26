@@ -50,6 +50,10 @@ program test_fortgram
         '- index = index-name = expr : expr'//NL//'- print-stmt = PRINT scalar-expr-list'//NL// &
         '- expr = name [ + name ] ...'//NL//'- name = letter [ letter ] ...'//NL//'+ loop-stmt = DO'//NL)
 
+    ! a word is the same as the rules that contain it
+    call expect('without a word', changes(g, g - 'LOCAL'), changes(g, g - 'locality'))
+    call expect('without the word of a rule with several ways', changes(g, g - 'CONCURRENT'), changes(g, g - 'index'))
+
     call expect('without a way', changes(g, g - ['statement = print-stmt']), &
         '- statement = print-stmt'//NL//'- print-stmt = PRINT scalar-expr-list'//NL)
     call expect('without the only way', changes(g, g - ['locality = LOCAL ( variable-name-list )']), &
