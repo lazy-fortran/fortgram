@@ -33,7 +33,7 @@ module fortgram
     end interface operator(+)
 
     interface operator(-)
-        module procedure without_rules
+        module procedure without_rules, without_ways
     end interface operator(-)
 
     interface operator(.only.)
@@ -143,15 +143,28 @@ contains
         integer :: i
         r = g
         do i = 1, more%count
-            associate (w => more%ways(i))
-                call r%add(w%rule//' = '//w%text, w%number, w%since, w%until, w%dialect)
-            end associate
+            call add_way(r, more%ways(i))
         end do
     end function with_grammar
 
-    !> Without the rules named here, separated by blanks, and without all that needs them: an
-    !> optional part that contains one goes, otherwise the whole way, and a rule without ways too.
+    subroutine add_way(g, w)
+        type(grammar), intent(inout) :: g
+        type(way), intent(in) :: w
+        call g%add(w%rule//' = '//w%text, w%number, w%since, w%until, w%dialect)
+    end subroutine add_way
+
+    !> Without the rules named here, separated by blanks, without all that needs them, and without
+    !> the rules that nothing needs any more.
     function without_rules(g, names) result(r)
+        type(grammar), intent(in) :: g
+        character(len=*), intent(in) :: names
+        type(grammar) :: r
+        r = without_users(g, names)
+        call remove_unused(r, before=g)
+    end function without_rules
+
+    !> An optional part that contains one of the rules goes, otherwise the whole way, and a rule without ways too.
+    function without_users(g, names) result(r)
         type(grammar), intent(in) :: g
         character(len=*), intent(in) :: names
         type(grammar) :: r
@@ -168,14 +181,14 @@ contains
         do
             allocate (kept(r%count), source=.true.)
             do i = 1, r%count
-                kept(i) = index(gone, ' '//r%ways(i)%rule//' ') == 0
+                kept(i) = .not. contains_rule(gone, r%ways(i)%rule)
                 if (.not. kept(i)) cycle
                 text = without(r%ways(i)%text, gone, kept(i))
                 r%ways(i)%text = text
             end do
             if (all(kept)) return
             do i = 1, r%count
-                if (kept(i) .or. index(gone, ' '//r%ways(i)%rule//' ') > 0) cycle
+                if (kept(i) .or. contains_rule(gone, r%ways(i)%rule)) cycle
                 do j = 1, r%count
                     if (kept(j) .and. r%ways(j)%rule == r%ways(i)%rule) exit
                 end do
@@ -184,7 +197,46 @@ contains
             call keep(r, kept)
             deallocate (kept)
         end do
-    end function without_rules
+    end function without_users
+
+    !> Rules that something in `before` needs and nothing in `g`.
+    subroutine remove_unused(g, before)
+        type(grammar), intent(inout) :: g
+        type(grammar), intent(in) :: before
+        character(len=:), allocatable :: now, then
+        integer :: i
+        now = needed_rules(g)
+        then = needed_rules(before)
+        call keep(g, [(contains_rule(now, g%ways(i)%rule) .or. .not. contains_rule(then, g%ways(i)%rule), i=1, g%count)])
+    end subroutine remove_unused
+
+    pure logical function contains_rule(names, rule)
+        character(len=*), intent(in) :: names, rule
+        contains_rule = index(names, ' '//rule//' ') > 0
+    end function contains_rule
+
+    !> Without these ways to read their rules, which have to exist, and without the rules that this leaves without a way.
+    function without_ways(g, lines) result(r)
+        type(grammar), intent(in) :: g
+        character(len=*), intent(in) :: lines(:)
+        type(grammar) :: r, gone
+        character(len=:), allocatable :: names
+        integer :: i
+        gone = dialect('', lines)
+        do i = 1, gone%count
+            if (.not. has_way(g, gone%ways(i))) error stop 'fortgram: "-" with a way that does not exist: '//trim(lines(i))
+        end do
+        r = g
+        call keep(r, [(.not. has_way(gone, r%ways(i)), i=1, r%count)])
+        names = ''
+        do i = 1, gone%count
+            if (r%has_rule(gone%ways(i)%rule)) cycle
+            names = names//gone%ways(i)%rule//' '
+            r = r + [gone%ways(i)%rule//' = '//gone%ways(i)%text]
+        end do
+        r = without_users(r, names)
+        call remove_unused(r, before=g)
+    end function without_ways
 
     !> `text` without its optional parts that need a rule in `gone`. `is_left` is false if another part needs one.
     recursive function without(text, gone, is_left) result(r)
@@ -193,8 +245,11 @@ contains
         character(len=:), allocatable :: r, part, inner
         integer :: at, first
         logical :: is_inner_left
-        r = ''
+        r = text
         is_left = .true.
+        ! the rules lbracket and rbracket
+        if (text == '[' .or. text == ']') return
+        r = ''
         is_inner_left = .true.
         at = 1
         do while (next_part(text, at, part))
@@ -208,7 +263,7 @@ contains
                 if (is_inner_left) r = r//' ...'
                 is_inner_left = .true.
             else
-                if (index(gone, ' '//base_rule(part)//' ') > 0) is_left = .false.
+                if (contains_rule(gone, base_rule(part))) is_left = .false.
                 r = r//' '//part
                 is_inner_left = .true.
             end if
@@ -230,20 +285,33 @@ contains
         end do
     end subroutine skip_brackets
 
-    !> The rules named in `lines` are read in these ways only.
+    !> The rules named in `lines` are read in these ways only, without the rules that nothing needs any more.
     function with_these_ways_only(g, lines) result(r)
         type(grammar), intent(in) :: g
         character(len=*), intent(in) :: lines(:)
         type(grammar) :: r, new
-        integer :: i
+        character(len=:), allocatable :: finished
+        integer :: i, j
         new = dialect('', lines)
         do i = 1, new%count
             if (.not. g%has_rule(new%ways(i)%rule)) &
                 error stop 'fortgram: ".only." with a rule that does not exist: '//new%ways(i)%rule
         end do
-        r = g
-        call keep(r, [(.not. new%has_rule(r%ways(i)%rule), i=1, r%count)])
-        r = r + new
+        r = new_grammar(g%start)
+        finished = ' '
+        do i = 1, g%count
+            associate (w => g%ways(i))
+                if (.not. new%has_rule(w%rule)) then
+                    call add_way(r, w)
+                else if (.not. contains_rule(finished, w%rule)) then
+                    do j = 1, new%count
+                        if (new%ways(j)%rule == w%rule) call r%add(w%rule//' = '//new%ways(j)%text, w%number)
+                    end do
+                    finished = finished//w%rule//' '
+                end if
+            end associate
+        end do
+        call remove_unused(r, before=g)
     end function with_these_ways_only
 
     ! ------ Parts of a rule
@@ -298,7 +366,7 @@ contains
     ! ------ Checks
 
     !> Mistakes, one line each: a rule that is needed and missing, one that nothing needs, a way that
-    !> occurs twice. `given` are the rules that the text around the grammar defines, such as `letter`.
+    !> occurs twice or lacks a bracket. `given` are the rules that the text around the grammar defines, such as `letter`.
     function check(g, given) result(report)
         type(grammar), intent(in) :: g
         character(len=*), intent(in), optional :: given
@@ -307,27 +375,53 @@ contains
         report = ''
         known = ' '
         if (present(given)) known = ' '//given//' '
-        needed = ' '//g%start//' '
+        needed = needed_rules(g)
         at = 1
         do while (next_part(needed, at, rule))
-            if (g%has_rule(rule)) then
-                call add_needed(g, rule, needed)
-            else if (index(known, ' '//rule//' ') == 0) then
-                report = report//'missing: '//rule//new_line('a')
-            end if
+            if (.not. (g%has_rule(rule) .or. contains_rule(known, rule))) report = report//'missing: '//rule//new_line('a')
         end do
         do i = 1, g%count
             associate (w => g%ways(i))
-                if (index(needed, ' '//w%rule//' ') == 0) then
+                if (.not. contains_rule(needed, w%rule)) then
                     report = report//'not needed: '//w%rule//new_line('a')
                     needed = needed//w%rule//' '
                 end if
+                if (.not. has_pairs(w%text)) report = report//'brackets: '//w%rule//' = '//w%text//new_line('a')
                 do j = 1, i - 1
                     if (same_way(g%ways(j), w)) report = report//'twice: '//w%rule//' = '//w%text//new_line('a')
                 end do
             end associate
         end do
     end function check
+
+    !> Every `[` has its `]`.
+    logical function has_pairs(text)
+        character(len=*), intent(in) :: text
+        character(len=:), allocatable :: part
+        integer :: at, depth
+        has_pairs = text == '[' .or. text == ']'
+        if (has_pairs) return
+        at = 1
+        depth = 0
+        do while (next_part(text, at, part))
+            if (part == '[') depth = depth + 1
+            if (part == ']') depth = depth - 1
+            if (depth < 0) return
+        end do
+        has_pairs = depth == 0
+    end function has_pairs
+
+    !> The rules that can occur in a program, with blanks around each.
+    function needed_rules(g) result(needed)
+        type(grammar), intent(in) :: g
+        character(len=:), allocatable :: needed, rule
+        integer :: at
+        needed = ' '//g%start//' '
+        at = 1
+        do while (next_part(needed, at, rule))
+            call add_needed(g, rule, needed)
+        end do
+    end function needed_rules
 
     subroutine add_needed(g, rule, needed)
         type(grammar), intent(in) :: g
@@ -342,7 +436,7 @@ contains
                 part = stem(part)
                 if (part == '') cycle
                 if (is_name(part) .and. .not. g%has_rule(part)) part = 'name'
-                if (index(needed, ' '//part//' ') == 0) needed = needed//part//' '
+                if (.not. contains_rule(needed, part)) needed = needed//part//' '
             end do
         end do
     end subroutine add_needed

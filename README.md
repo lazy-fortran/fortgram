@@ -14,7 +14,8 @@ core = fortran(2023) - COARRAYS - POINTERS &
 |---|---|
 | `fortran(2018)` | the rules that are valid in this edition |
 | `g + rules` | more ways to read a rule |
-| `g - 'where-stmt forall-stmt'` | without these rules, and without everything that needs them |
+| `g - 'where-stmt forall-stmt'` | without these rules, without everything that needs them, and without what nothing needs any more |
+| `g - ['attr-spec = POINTER']` | without these ways to read a rule |
 | `g .only. rules` | the rules named there are read in these ways only |
 | `check(g)` | rules that are missing, unreachable or doubled |
 | `changes(a, b)` | what an edition or dialect adds and takes away |

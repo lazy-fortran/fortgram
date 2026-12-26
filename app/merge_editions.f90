@@ -68,13 +68,40 @@ contains
         close (unit)
     end subroutine read_edition
 
+    !> Underscores that a page draws as lines are missing in its text, and dots of another font can stand
+    !> at another place. The newer edition, which is read first, has them right.
     pure integer function find(line) result(k)
         character(len=*), intent(in) :: line
         do k = 1, count
             if (ways(k)%line == line) return
         end do
+        do k = 1, count
+            if (without_dots(ways(k)%line) == without_dots(line) .and. dots(ways(k)%line) == dots(line)) return
+        end do
         k = 0
     end function find
+
+    pure function without_dots(line) result(text)
+        character(len=*), intent(in) :: line
+        character(len=len(line)) :: text
+        integer :: i, n
+        text = ''
+        n = 0
+        do i = 1, len(line)
+            if (scan(line(i:i), ' ._') > 0) cycle
+            n = n + 1
+            text(n:n) = line(i:i)
+        end do
+    end function without_dots
+
+    pure integer function dots(line)
+        character(len=*), intent(in) :: line
+        integer :: i
+        dots = 0
+        do i = 1, len(line)
+            if (line(i:i) == '.') dots = dots + 1
+        end do
+    end function dots
 
     pure function rule_of(line) result(rule)
         character(len=*), intent(in) :: line

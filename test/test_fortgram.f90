@@ -36,26 +36,36 @@ program test_fortgram
         '- locality = LOCAL ( variable-name-list )'//NL// &
         '+ loop-control = CONCURRENT ( index-list )'//NL)
     ! a way that needs the rule goes as a whole, also if it needs the rule for a list
+    ! with it goes `locality`, which nothing else needs
     call expect('without a needed part', changes(g, g - 'index'), &
         '- loop-control = CONCURRENT ( index-list ) [ locality ] ...'//NL// &
+        '- locality = LOCAL ( variable-name-list )'//NL// &
         '- index = index-name = expr : expr'//NL)
     ! rules that lose all their ways take the ways with them that need them
     call expect('without the rule of all others', changes(g, g - 'expr index'), &
         '- statement = print-stmt'//NL// &
         '- loop-stmt = DO [ loop-control ]'//NL//'- loop-control = variable-name = expr , expr [ , expr ]'//NL// &
         '- loop-control = CONCURRENT ( index-list ) [ locality ] ...'//NL// &
+        '- locality = LOCAL ( variable-name-list )'//NL// &
         '- index = index-name = expr : expr'//NL//'- print-stmt = PRINT scalar-expr-list'//NL// &
-        '- expr = name [ + name ] ...'//NL//'+ loop-stmt = DO'//NL)
+        '- expr = name [ + name ] ...'//NL//'- name = letter [ letter ] ...'//NL//'+ loop-stmt = DO'//NL)
+
+    call expect('without a way', changes(g, g - ['statement = print-stmt']), &
+        '- statement = print-stmt'//NL//'- print-stmt = PRINT scalar-expr-list'//NL)
+    call expect('without the only way', changes(g, g - ['locality = LOCAL ( variable-name-list )']), &
+        changes(g, g - 'locality'))
 
     call expect('only', changes(g, g .only. ['loop-control = variable-name = expr , expr']), &
         '- loop-control = variable-name = expr , expr [ , expr ]'//NL// &
         '- loop-control = CONCURRENT ( index-list ) [ locality ] ...'//NL// &
+        '- locality = LOCAL ( variable-name-list )'//NL//'- index = index-name = expr : expr'//NL// &
         '+ loop-control = variable-name = expr , expr'//NL)
-    call expect('a rule that nothing needs any more', check(g .only. ['loop-control = variable-name = expr , expr'], &
-        'letter'), 'not needed: locality'//NL//'not needed: index'//NL)
+    call expect('a rule that nothing needs', check(g + [character(len=20) :: 'index = name', 'other = name'], 'letter'), &
+        'not needed: other'//NL)
 
     call expect('a way that exists', check(g + ['expr = name [ + name ] ...'], 'letter'), &
         'twice: expr = name [ + name ] ...'//NL)
+    call expect('a bracket too much', check(g + ['expr = name ] [ + name ]'], 'letter'), 'brackets: expr = name ] [ + name ]'//NL)
     call expect('a dialect', changes(g, g + dialect('small', [character(len=20) :: 'expr = number', 'number = DIGIT'])), &
         '+ expr = number'//NL//'+ number = DIGIT'//NL)
     g = g + dialect('small', ['expr = number'])
