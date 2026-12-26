@@ -106,21 +106,17 @@ contains
         has_rule = .false.
     end function has_rule
 
-    pure logical function is_word(part)
-        character(len=*), intent(in) :: part
-        is_word = part(1:1) >= 'A' .and. part(1:1) <= 'Z'
-    end function is_word
-
-    pure logical function has_word(g, name)
+    !> Whether a word, a sign or a name occurs in a rule.
+    pure logical function has_part(g, part)
         type(grammar), intent(in) :: g
-        character(len=*), intent(in) :: name
+        character(len=*), intent(in) :: part
         integer :: i
-        has_word = .false.
-        if (.not. is_word(name)) return
+        has_part = .true.
         do i = 1, g%count
-            has_word = has_word .or. index(' '//g%ways(i)%text//' ', ' '//name//' ') > 0
+            if (index(' '//g%ways(i)%text//' ', ' '//part//' ') > 0) return
         end do
-    end function has_word
+        has_part = .false.
+    end function has_part
 
     ! ------ Languages as expressions
 
@@ -169,7 +165,7 @@ contains
         call g%add(w%rule//' = '//w%text, w%number, w%since, w%until, w%dialect)
     end subroutine add_way
 
-    !> Without the rules and words named here, separated by blanks, without all that needs them, and
+    !> Without the rules, words, signs and names given here, separated by blanks, without all that needs them, and
     !> without the rules that nothing needs any more. `- 'POINTER'` takes all that has this word.
     function without_rules(g, names) result(r)
         type(grammar), intent(in) :: g
@@ -191,8 +187,8 @@ contains
         gone = ' '
         at = 1
         do while (next_part(names, at, name))
-            if (.not. (g%has_rule(name) .or. has_word(g, name))) &
-                error stop 'fortgram: "-" with a rule or word that does not exist: '//name
+            if (.not. (g%has_rule(name) .or. has_part(g, name))) &
+                error stop 'fortgram: "-" with a part that does not exist: '//name
             gone = gone//name//' '
         end do
         do
@@ -300,7 +296,7 @@ contains
                 if (is_inner_left) r = r//' ...'
                 is_inner_left = .true.
             else
-                if (contains_rule(gone, base_rule(part)) .or. is_word(part) .and. contains_rule(gone, part)) is_left = .false.
+                if (contains_rule(gone, base_rule(part)) .or. contains_rule(gone, part)) is_left = .false.
                 r = r//' '//part
                 is_inner_left = .true.
             end if

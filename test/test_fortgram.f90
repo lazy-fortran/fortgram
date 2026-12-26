@@ -53,6 +53,7 @@ program test_fortgram
     ! a word is the same as the rules that contain it
     call expect('without a word', changes(g, g - 'LOCAL'), changes(g, g - 'locality'))
     call expect('without the word of a rule with several ways', changes(g, g - 'CONCURRENT'), changes(g, g - 'index'))
+    call expect('without a sign', changes(g, g - '='), changes(g, g - 'loop-control'))
 
     call expect('without a way', changes(g, g - ['statement = print-stmt']), &
         '- statement = print-stmt'//NL//'- print-stmt = PRINT scalar-expr-list'//NL)
